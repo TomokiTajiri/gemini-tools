@@ -17,7 +17,7 @@
 
 1. このリポジトリをクローンするか、ZIP ファイルでダウンロードして解凍します。
 ```bash
-   git clone https://github.com/TomokiTajiri/gemini-tools.git  
+git clone https://github.com/TomokiTajiri/gemini-tools.git
 ```
 2. Google Chrome を開き、アドレスバーに `chrome://extensions/` と入力して移動します。
 3. 右上の **「デベロッパー モード」** スイッチをオンにします。
