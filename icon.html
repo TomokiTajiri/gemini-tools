@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>GeminiTools Icon Generator</title>
+  <style>
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      background: #1e1e1e;
+      color: #fff;
+      font-family: sans-serif;
+    }
+    #canvas {
+      border-radius: 28px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+    button {
+      margin-top: 20px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: bold;
+      color: #fff;
+      background: #4285f4;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover { background: #3367d6; }
+  </style>
+</head>
+<body>
+  <h2>GeminiTools 128x128 Icon</h2>
+  <canvas id="canvas" width="128" height="128"></canvas>
+  <button id="download">icon128.png をダウンロード</button>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // 背景グラデーション (Gemini風のグラデーション)
+    const gradient = ctx.createLinearGradient(0, 0, 128, 128);
+    gradient.addColorStop(0, '#1a73e8'); // Google Blue
+    gradient.addColorStop(0.5, '#8ab4f8'); 
+    gradient.addColorStop(1, '#c58af9'); // Gemini Purple
+
+    // 背景描画（角丸）
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, 128, 128, 28);
+    ctx.fill();
+
+    // 時計（タイムスタンプ）モチーフの円
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(64, 64, 38, 0, 2 * Math.PI);
+    ctx.stroke();
+
+    // 時計の針 (2:15を指す針)
+    ctx.fillStyle = '#ffffff';
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    // 時針
+    ctx.moveTo(64, 64);
+    ctx.lineTo(64, 42);
+    // 分針
+    ctx.moveTo(64, 64);
+    ctx.lineTo(82, 64);
+    ctx.stroke();
+
+    // 中心点
+    ctx.beginPath();
+    ctx.arc(64, 64, 5, 0, 2 * Math.PI);
+    ctx.fill();
+
+    // 右上のキラリ（Geminiのスパークル表現）
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(96, 32, 6, 0, 2 * Math.PI);
+    ctx.fill();
+
+    // ダウンロード処理
+    document.getElementById('download').addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.download = 'icon128.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+  </script>
+</body>
+</html>

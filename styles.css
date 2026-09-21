@@ -1,0 +1,68 @@
+/* ==================================================
+   GeminiTools - Timestamps Style
+   ================================================== */
+
+/* タイムスタンプ共通スタイル */
+.gemini-tools-timestamp {
+  font-family: 'Roboto Mono', Consolas, Monaco, monospace;
+  color: #a8abb0;
+  user-select: none;
+  letter-spacing: 0.2px;
+}
+
+/* --------------------------------------------------
+   ユーザープロンプト側 (User Query)
+   -------------------------------------------------- */
+
+.user-query-bubble-with-background {
+  position: relative !important;
+}
+
+/* デフォルト状態：領域（高さ・余白）を折りたたんで隠す */
+.query-text .gemini-tools-timestamp-user {
+  display: block;
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: right;
+  word-break: break-all;
+  
+  max-height: 0;
+  margin-top: 0;
+  opacity: 0;
+  visibility: hidden;
+  overflow: hidden;
+  transition: max-height 0.2s ease, margin-top 0.2s ease, opacity 0.2s ease, visibility 0.2s ease;
+}
+
+/* バブル要素にホバーした時のみ領域を展開して表示 */
+.user-query-bubble-with-background:hover .gemini-tools-timestamp-user {
+  max-height: 20px;
+  margin-top: 6px;
+  opacity: 0.85;
+  visibility: visible;
+}
+
+/* 折りたたみ用ボタン (.luminous-toggle-container) が存在する場合の被り防止 */
+.luminous-expanded .gemini-tools-timestamp-user,
+.user-query-bubble-with-background:has(.luminous-toggle-container) .gemini-tools-timestamp-user {
+  margin-right: 36px;
+}
+
+/* --------------------------------------------------
+   モデル応答側 (Gemini Response)
+   -------------------------------------------------- */
+
+.buttons-container-v2 {
+  align-items: center !important;
+}
+
+.buttons-container-v2 .gemini-tools-timestamp-model {
+  display: inline-block;
+  font-size: 11px;
+  margin-left: 10px;
+  padding: 2px 6px;
+  background-color: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+  line-height: 1.4;
+  opacity: 0.9;
+}

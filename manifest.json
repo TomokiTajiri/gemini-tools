@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "GeminiTools",
+  "version": "1.1.2",
+  "description": "Gemini (gemini.google.com) のチャット履歴に各メッセージの正確なタイムスタンプ (JST) を表示する拡張機能です。",
+  "icons": {
+    "128": "icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://gemini.google.com/*"
+      ],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "all_frames": false,
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["injected.js"],
+      "matches": ["https://gemini.google.com/*"]
+    }
+  ]
+}
