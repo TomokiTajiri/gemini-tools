@@ -1,10 +1,8 @@
 /**
  * GeminiTools - Content Script
- * 取得されたタイムスタンプをDOM要素に埋め込み、MutationObserverで画面変更を監視します。
  */
 if (window.top === window.self) {
 
-  // Web Accessible Resource として injected.js を即時注入
   function injectScript() {
     const script = document.createElement('script');
     script.src = chrome.runtime.getURL('injected.js');
@@ -14,27 +12,16 @@ if (window.top === window.self) {
 
   injectScript();
 
-  let timestampPool = [];
+  // ID と タイムスタンプ（Unix秒）の永続ストア
+  const idTimestampStore = {};
 
-  // injected.js から受信したタイムスタンプ群をプールに追加
-  window.addEventListener('GeminiTools_TimestampsFetched', (event) => {
-    if (event.detail && event.detail.timestamps) {
-      event.detail.timestamps.forEach(ts => {
-        if (!timestampPool.includes(ts)) {
-          timestampPool.push(ts);
-        }
-      });
-      
-      timestampPool.sort((a, b) => a - b);
+  window.addEventListener('GeminiTools_IDTimestampsFetched', (event) => {
+    if (event.detail && event.detail.map) {
+      Object.assign(idTimestampStore, event.detail.map);
       attachTimeStamps();
     }
   });
 
-  /**
-   * Unixタイムスタンプ（秒）を JST (YYYY/MM/DD HH:mm:ss JST) 文字列に変換
-   * @param {number} unixSec 
-   * @returns {string}
-   */
   function formatJSTFromUnix(unixSec) {
     const date = new Date(unixSec * 1000);
     const formatter = new Intl.DateTimeFormat('ja-JP', {
@@ -51,12 +38,6 @@ if (window.top === window.self) {
     return `${formatter.format(date)} JST`;
   }
 
-  /**
-   * タイムスタンプ表示用のDOM要素を作成
-   * @param {string} type 'user' | 'model'
-   * @param {string} timeString 
-   * @returns {HTMLDivElement}
-   */
   function createTimeStampElement(type, timeString) {
     const div = document.createElement('div');
     div.className = `gemini-tools-timestamp gemini-tools-timestamp-${type}`;
@@ -64,36 +45,37 @@ if (window.top === window.self) {
     return div;
   }
 
-  /**
-   * 未設定のDOM要素にタイムスタンプを挿入
-   */
   function attachTimeStamps() {
-    if (timestampPool.length === 0) return;
+    const containers = document.querySelectorAll('.conversation-container[id]');
 
-    // 1. ユーザープロンプト側
-    const queryTexts = document.querySelectorAll('.query-text:not([data-has-timestamp])');
-    queryTexts.forEach((query, index) => {
-      const ts = timestampPool[index] || timestampPool[timestampPool.length - 1];
-      if (ts) {
-        query.setAttribute('data-has-timestamp', 'true');
-        const timestampEl = createTimeStampElement('user', formatJSTFromUnix(ts));
-        query.appendChild(timestampEl);
+    containers.forEach((container) => {
+      const containerId = container.id;
+      if (!containerId) return;
+
+      // 通信からストアに保持された該当IDのタイムスタンプを取得
+      const ts = idTimestampStore[containerId] || idTimestampStore[`r_${containerId}`];
+      
+      // まだ通信データが得られていない場合はスキップ
+      if (!ts) return;
+
+      const timeStr = formatJSTFromUnix(ts);
+
+      // 1. ユーザープロンプト側への埋め込み
+      const queryText = container.querySelector('.query-text:not([data-has-timestamp])');
+      if (queryText) {
+        queryText.setAttribute('data-has-timestamp', 'true');
+        queryText.appendChild(createTimeStampElement('user', timeStr));
       }
-    });
 
-    // 2. Gemini応答 (モデル) 側
-    const buttonContainers = document.querySelectorAll('.buttons-container-v2:not([data-has-timestamp])');
-    buttonContainers.forEach((container, index) => {
-      const ts = timestampPool[index] || timestampPool[timestampPool.length - 1];
-      if (ts) {
-        container.setAttribute('data-has-timestamp', 'true');
-        const timestampEl = createTimeStampElement('model', formatJSTFromUnix(ts));
-        container.appendChild(timestampEl);
+      // 2. Gemini応答側への埋め込み
+      const buttonContainer = container.querySelector('.buttons-container-v2:not([data-has-timestamp])');
+      if (buttonContainer) {
+        buttonContainer.setAttribute('data-has-timestamp', 'true');
+        buttonContainer.appendChild(createTimeStampElement('model', timeStr));
       }
     });
   }
 
-  // DOMツリーの変更を常時監視する MutationObserver の初期化
   function startObserver() {
     if (document.body) {
       const observer = new MutationObserver(() => attachTimeStamps());

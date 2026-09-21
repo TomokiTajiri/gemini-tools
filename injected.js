@@ -1,55 +1,83 @@
 /**
  * GeminiTools - Injected Script
- * ページコンテキスト上で Fetch / XHR をフックし、batchexecute レスポンスからタイムスタンプを抽出します。
+ * batchexecute / StreamGenerate の両方に対応した ID-タイムスタンプ抽出ロジック
  */
 (function() {
   if (window.top !== window.self) return;
 
-  const TARGET_RPC_ID = 'rpcids=hNvQHb';
-  const TIMESTAMP_REGEX = /\b1[7-9]\d{8}\b/g;
-
-  /**
-   * レスポンス文字列からタイムスタンプを抽出しイベントを発行
-   * @param {string} responseText 
-   */
-  function extractAndSendTimestamps(responseText) {
+  function parseAndDispatch(text) {
     try {
-      const matches = responseText.match(TIMESTAMP_REGEX);
+      // エスケープ解除
+      const cleanText = text.replace(/\\"/g, '"').replace(/\\\\/g, '\\');
       
-      if (matches && matches.length > 0) {
-        // 重複排除 & 昇順（古い順）ソート
-        const timestamps = [...new Set(matches.map(num => parseInt(num, 10)))];
-        timestamps.sort((a, b) => a - b);
+      const timestampMap = {};
 
-        window.dispatchEvent(new CustomEvent('GeminiTools_TimestampsFetched', {
-          detail: { timestamps: timestamps }
+      // 1. レスポンスID (r_xxxxxxxxxxxxxxxx) の抽出
+      const idMatches = [...cleanText.matchAll(/\"(r_[a-f0-9]{16})\"/g)];
+      if (!idMatches || idMatches.length === 0) return;
+
+      // 重複IDを除外
+      const uniqueIds = [...new Set(idMatches.map(m => m[1]))];
+
+      // 2. パターンA: batchexecute 形式 (ID と [17xxxxxxx, ...] が近くにある場合)
+      const blockRegex = /"(r_[a-f0-9]{16})".*?\[(1[7-9]\d{8}),\s*\d+\]/g;
+      let match;
+      let foundExactTimestamp = false;
+
+      while ((match = blockRegex.exec(cleanText)) !== null) {
+        const responseId = match[1];
+        const rawId = responseId.replace('r_', '');
+        const unixSec = parseInt(match[2], 10);
+
+        timestampMap[responseId] = unixSec;
+        timestampMap[rawId] = unixSec;
+        foundExactTimestamp = true;
+      }
+
+      // 3. パターンB: StreamGenerate 形式 (タイムスタンプ配列が含まれない場合)
+      if (!foundExactTimestamp) {
+        // 通信を受信した現在の時刻(秒)を使用
+        const currentUnixSec = Math.floor(Date.now() / 1000);
+
+        uniqueIds.forEach(responseId => {
+          const rawId = responseId.replace('r_', '');
+          timestampMap[responseId] = currentUnixSec;
+          timestampMap[rawId] = currentUnixSec;
+        });
+      }
+
+      if (Object.keys(timestampMap).length > 0) {
+        console.log('[GeminiTools] 検出・更新された ID-タイムスタンプマップ:', timestampMap);
+
+        window.dispatchEvent(new CustomEvent('GeminiTools_IDTimestampsFetched', {
+          detail: { map: timestampMap }
         }));
       }
     } catch (e) {
-      console.error('[GeminiTools] タイムスタンプ解析エラー:', e);
+      console.error('[GeminiTools] 解析エラー:', e);
     }
   }
 
-  // 1. Fetch API のフック
+  // Fetch API のフック
   const originalFetch = window.fetch;
   window.fetch = async function(...args) {
     const response = await originalFetch.apply(this, args);
     const url = args[0] ? (typeof args[0] === 'string' ? args[0] : args[0].url) : '';
 
-    if (url && url.includes(TARGET_RPC_ID)) {
+    if (url && (url.includes('StreamGenerate') || url.includes('rpcids=hNvQHb'))) {
       const clone = response.clone();
-      clone.text().then(extractAndSendTimestamps).catch(() => {});
+      clone.text().then(parseAndDispatch).catch(() => {});
     }
 
     return response;
   };
 
-  // 2. XMLHttpRequest のフック (フォールバック)
+  // XMLHttpRequest のフック
   const originalXHR = window.XMLHttpRequest.prototype.open;
   window.XMLHttpRequest.prototype.open = function(method, url) {
-    if (url && typeof url === 'string' && url.includes(TARGET_RPC_ID)) {
+    if (url && typeof url === 'string' && (url.includes('StreamGenerate') || url.includes('rpcids=hNvQHb'))) {
       this.addEventListener('load', function() {
-        extractAndSendTimestamps(this.responseText);
+        parseAndDispatch(this.responseText);
       });
     }
     return originalXHR.apply(this, arguments);
